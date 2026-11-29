@@ -72,18 +72,6 @@ type Panel = tuple[str, str, str]
 
 def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
     """Describe both Windows menus once; renderers select their own surface."""
-    tray_providers: tuple[MenuEntry, ...] = tuple(
-        MenuCommand(
-            f"{provider}_name",
-            "set_tray_provider",
-            surfaces=_BOTH,
-            checked_by="tray_provider",
-            argument_name="provider",
-            argument_value=provider,
-            radio=True,
-        )
-        for provider in ("claude", "codex")
-    )
     tray_value_modes: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
             f"tray_value_{mode}",
@@ -160,7 +148,6 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         MenuSeparator(_PANEL_ONLY),
         MenuGroup("switch_panel", panel_choices),
         MenuGroup("hide_sections_menu", hidden_sections),
-        MenuGroup("tray_provider_menu", tray_providers, surfaces=_BOTH),
         MenuGroup("tray_value_menu", tray_value_modes, surfaces=_BOTH),
         MenuCommand(
             "quota_label_menu", "toggle_quota_label", surfaces=_BOTH, checked_by="quota_label"

@@ -2018,6 +2018,9 @@ class _WindowsTrayController:
     def toggle_label_provider(self, provider: object) -> None:
         if not toggle_label_provider(provider, self.tray_provider):
             return
+        self.tray_provider = load_tray_provider()
+        self._last_tray_percent = None
+        self._update_tray()
         self._sync_quota_label()
         if self.icon is not None:
             self.icon.update_menu()

@@ -1586,7 +1586,6 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "separator",
         "switch_panel",
         "hide_sections_menu",
-        "tray_provider_menu",
         "tray_value_menu",
         "quota_label_menu",
         "quota_label_providers_menu",
@@ -1606,13 +1605,13 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    assert menu[6]["checked"] is False
-    assert menu[9]["checked"] is True
-    assert menu[10]["checked"] is False
+    assert menu[5]["checked"] is False
+    assert menu[8]["checked"] is True
+    assert menu[9]["checked"] is False
+    assert menu[10]["checked"] is True
     assert menu[11]["checked"] is True
-    assert menu[12]["checked"] is True
-    assert menu[13]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[14]["children"])
+    assert menu[12]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[13]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1673,7 +1672,6 @@ def test_panel_and_tray_menus_render_the_shared_model(
         for entry in tray_model
     ]
     assert model_keys(tray_model) == [
-        "tray_provider_menu",
         "tray_value_menu",
         "quota_label_menu",
         "quota_label_providers_menu",
@@ -2666,28 +2664,16 @@ def test_selected_provider_is_used_when_showing_and_reloading_panel(
     assert progress == [82.0, 82.0]
 
 
-def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    pytest.importorskip("pystray")
+def test_tray_icon_follows_first_claude_or_codex_in_gpts_to_display() -> None:
+    # flakd fork: Tray Display Source is gone; GPTs to Display drives the icon.
     controller = wintray._WindowsTrayController(mock=True, interval=60)
-    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
-    menu = wintray._menu(controller)
-    providers = tuple(next(item.submenu for item in menu if item.submenu is not None))
-    assert [item.checked for item in providers] == [True, False]
-    assert all(item.radio for item in providers)
-    providers[1](None)
+    assert controller.tray_provider == "claude"
+    controller.toggle_label_provider("codex")
+    controller.toggle_label_provider("claude")
     assert controller.tray_provider == "codex"
-    assert [item.checked for item in providers] == [False, True]
-    group = next(
-        item
-        for item in controller._panel_menu_data()
-        if item.get("i18nKey") == "tray_provider_menu"
+    assert not any(
+        item.get("i18nKey") == "tray_provider_menu" for item in controller._panel_menu_data()
     )
-    choices = cast(list[dict[str, object]], group["children"])
-    assert [item["checked"] for item in choices] == [False, True]
-    assert [item["provider"] for item in choices] == ["claude", "codex"]
-    assert all(item["radio"] for item in choices)
 
 
 def test_tray_update_skips_unchanged_values(monkeypatch: pytest.MonkeyPatch) -> None:

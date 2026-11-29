@@ -15,7 +15,16 @@ type TrayValueMode = Literal["left", "used"]
 
 
 def load_tray_provider() -> TrayProvider:
-    return "codex" if _load_preferences().get("tray_provider") == "codex" else "claude"
+    # flakd fork: the Tray Display Source menu is gone, so the tray icon follows
+    # the first Claude or Codex entry in GPTs to Display.
+    preferences = _load_preferences()
+    selected = preferences.get("quota_label_providers")
+    if isinstance(selected, list):
+        if "claude" in selected:
+            return "claude"
+        if "codex" in selected:
+            return "codex"
+    return "codex" if preferences.get("tray_provider") == "codex" else "claude"
 
 
 def save_tray_provider(provider: object) -> bool:
