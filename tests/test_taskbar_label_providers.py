@@ -193,7 +193,7 @@ def test_active_context_option_adds_the_newest_session(monkeypatch: pytest.Monke
     assert len(updates[-1]) == 3
     controller.toggle_label_option("active_context")
     controller._update_quota_label_on_ui_thread()
-    assert list(updates[-1])[3] == ("▶ usage: 72% context", 72.4)
+    assert list(updates[-1])[3] == ("► usage: 72% context", 72.4)
     controller.toggle_label_option("nonsense")
     assert lp.label_option("active_context") is True
 
