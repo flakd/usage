@@ -147,3 +147,57 @@ def test_menu_lists_every_service_as_checkboxes() -> None:
     commands = [c for c in group.children if isinstance(c, wintray_menu.MenuCommand)]
     assert [c.argument_value for c in commands] == list(lp.LABEL_PROVIDERS)
     assert all(not c.radio and c.action == "toggle_label_provider" for c in commands)
+
+
+def _label_updates(monkeypatch: pytest.MonkeyPatch) -> list[tuple[object, ...]]:
+    updates: list[tuple[object, ...]] = []
+    monkeypatch.setattr(
+        app,
+        "TaskbarQuotaLabel",
+        lambda _panel, _menu: SimpleNamespace(update=lambda *args: updates.append(args)),
+    )
+    return updates
+
+
+def test_show_weekly_option_adds_the_seven_day_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    updates = _label_updates(monkeypatch)
+    prefs._save_preferences({"quota_label_enabled": True, lp.PREFERENCE_KEY: ["claude", "grok"]})
+    controller = app._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    controller.latest_state = _state()
+    controller._update_quota_label_on_ui_thread()
+    assert updates[-1][0] == "Claude Code: 70% left"
+    controller.toggle_label_option("show_weekly")
+    controller._update_quota_label_on_ui_thread()
+    text, used, _tooltip, grok = updates[-1]
+    # 5h/7d, colored by the closer one; Grok has one window only.
+    assert (text, used) == ("Claude Code: 70/90% left", 30)
+    assert grok == ("Grok: 10% left", 90)
+
+
+def test_active_context_option_adds_the_newest_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    updates = _label_updates(monkeypatch)
+    prefs._save_preferences({"quota_label_enabled": True})
+    controller = app._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    session = {
+        "service": "claude",
+        "project": "usage",
+        "percent": 72.4,
+        "text": "",
+        "warning": True,
+        "active": True,
+    }
+    controller.latest_state = replace(_state(), sessions=(session,))  # type: ignore[arg-type]
+    controller._update_quota_label_on_ui_thread()
+    assert len(updates[-1]) == 3
+    controller.toggle_label_option("active_context")
+    controller._update_quota_label_on_ui_thread()
+    assert list(updates[-1])[3] == ("▶ usage: 72% context", 72.4)
+    controller.toggle_label_option("nonsense")
+    assert lp.label_option("active_context") is True
+
+
+def test_grid_grows_in_columns_of_two() -> None:
+    assert label_grid(5) == (3, 2)
+    assert label_grid(6) == (3, 2)

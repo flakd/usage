@@ -55,12 +55,10 @@ type LabelCell = tuple[str, tuple[int, int, int, int]]
 
 
 def label_grid(count: int) -> tuple[int, int]:
-    """(columns, rows) for one to four cells: a single line, a stack of two, or 2x2."""
+    """(columns, rows): a single line, then columns of two rows."""
     if count <= 1:
         return 1, 1
-    if count == 2:
-        return 1, 2
-    return 2, 2
+    return (count + 1) // 2, 2
 
 
 def draw_label(

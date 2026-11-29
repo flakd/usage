@@ -987,6 +987,28 @@
       el.textContent = context.warning ? `⚠ ${context.text}` : context.text;
     }
 
+    // One line per active Claude Code / Codex session under its service's card,
+    // most recently used first and marked with a play sign.
+    function renderSessions(sessions) {
+      ["claude", "codex"].forEach((service) => {
+        const card = document.querySelector(`[data-card="${service}"]`);
+        if (!card) return;
+        card.querySelectorAll("[data-session-context]").forEach((el) => el.remove());
+        (sessions || [])
+          .filter((session) => session.service === service)
+          .slice(0, 6)
+          .forEach((session) => {
+            const el = document.createElement("div");
+            el.className = "codex-credits claude-context session-context";
+            el.dataset.sessionContext = "";
+            el.classList.toggle("claude-context-warn", !!session.warning);
+            el.title = session.text;
+            el.textContent = `${session.active ? "▶ " : ""}${session.warning ? "⚠ " : ""}${session.text}`;
+            card.appendChild(el);
+          });
+      });
+    }
+
     // In compact mode a card with one quota row lets that row span the card.
     function markSingleRowCards() {
       const compact = root.classList.contains("compact-cards");
@@ -1182,7 +1204,10 @@
       currentLanguage = I18N[state.language] ? state.language : currentLanguage;
       applyStaticText();
       applyCard("claude", state.claude);
-      renderClaudeContext(state.claude && state.claude.context);
+      const sessions = state.sessions || [];
+      // The per-session list supersedes the single most-recent-session line.
+      renderClaudeContext(sessions.length ? null : state.claude && state.claude.context);
+      renderSessions(sessions);
       applyCard("codex", state.codex);
       renderCodexStale(state.codex && state.codex.stale);
       renderCodexCredits(state.codex && state.codex.credits);

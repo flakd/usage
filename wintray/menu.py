@@ -16,6 +16,7 @@ type CheckKey = Literal[
     "tray_provider",
     "tray_value_mode",
     "label_provider",
+    "label_option",
     "quota_label",
     "hide_claude",
     "hide_codex",
@@ -153,6 +154,21 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "quota_label_menu", "toggle_quota_label", surfaces=_BOTH, checked_by="quota_label"
         ),
         MenuGroup("quota_label_providers_menu", label_providers, surfaces=_BOTH),
+        MenuGroup(
+            "quota_label_options_menu",
+            tuple(
+                MenuCommand(
+                    f"quota_label_option_{option}",
+                    "toggle_label_option",
+                    surfaces=_BOTH,
+                    checked_by="label_option",
+                    argument_name="option",
+                    argument_value=option,
+                )
+                for option in ("show_weekly", "active_context")
+            ),
+            surfaces=_BOTH,
+        ),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("launch_at_login", "toggle_login", checked_by="launch_at_login"),
         MenuCommand(

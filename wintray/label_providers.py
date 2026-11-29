@@ -53,6 +53,17 @@ def toggle_label_provider(provider: object, default: str) -> bool:
     return True
 
 
+def label_option(key: str) -> bool:
+    """flakd fork label options, off unless chosen: show_weekly, active_context."""
+    return _load_preferences().get(f"quota_label_{key}") is True
+
+
+def toggle_label_option(key: str) -> None:
+    preferences = _load_preferences()
+    preferences[f"quota_label_{key}"] = not label_option(key)
+    _save_preferences(preferences)
+
+
 def provider_rows(state: PopoverState, provider: str) -> tuple[QuotaRowState, QuotaRowState]:
     """(session, weekly) for one service; Grok has only a weekly window."""
     if provider == "grok":
@@ -81,3 +92,14 @@ def provider_countdown(state: PopoverState, provider: str, now: float) -> str | 
     session, weekly = provider_rows(state, provider)
     rows = (weekly,) if provider == "grok" else (session, weekly)
     return _quota_countdown(rows, now)
+
+
+def provider_weekly_percent(state: PopoverState, provider: str) -> float | None:
+    """The 7-day reading shown after the 5-hour one, or None when the label
+    already shows the weekly window (Grok, weekly-only plans) or it is unknown."""
+    if provider == "grok":
+        return None
+    session, weekly = provider_rows(state, provider)
+    if session.percent is None or not weekly.available:
+        return None
+    return weekly.display_percent

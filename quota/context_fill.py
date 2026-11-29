@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TypedDict
 
+from loaders.session_context import SessionContext
 from usage_common.i18n import _t
 
 # Mirrors usage_hooks/usage_statusline.HEAVY_CONTEXT_PERCENT; the hook is
@@ -19,6 +20,42 @@ HEAVY_CONTEXT_PERCENT = 70.0
 # Mirrors CONTEXT_BURN_STALE_SECONDS: after this long without a status-line
 # refresh the session is treated as idle and the line is hidden.
 CONTEXT_STALE_SECONDS = 4 * 60 * 60
+
+
+class SessionContextState(TypedDict):
+    service: str
+    project: str
+    percent: float
+    text: str
+    warning: bool
+    active: bool
+
+
+def session_states(
+    sessions: list[SessionContext], language: str
+) -> tuple[SessionContextState, ...]:
+    """One panel line per session; the first (most recently used) is the active one."""
+    states: list[SessionContextState] = []
+    for index, session in enumerate(sessions):
+        text = _t(
+            language,
+            "claude_context_tokens",
+            percent=f"{session.percent:.0f}",
+            used=_fmt_tokens(session.tokens),
+            size=_fmt_tokens(session.window),
+        )
+        warning = session.percent >= HEAVY_CONTEXT_PERCENT
+        states.append(
+            {
+                "service": session.service,
+                "project": session.project,
+                "percent": session.percent,
+                "text": f"{session.project} · {text}",
+                "warning": warning,
+                "active": index == 0,
+            }
+        )
+    return tuple(states)
 
 
 class ClaudeContextState(TypedDict):

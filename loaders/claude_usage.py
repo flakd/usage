@@ -65,6 +65,7 @@ class UsageSnapshot:
     context_percent: float | None = None
     context_window_size: int | None = None
     context_observed_at: float | None = None
+    context_session_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -460,6 +461,9 @@ def _context_fields(data: dict[str, Any]) -> dict[str, Any]:
         "context_percent": max(0.0, min(100.0, percent)),
         "context_window_size": int(size) if size is not None and size > 0 else None,
         "context_observed_at": _as_finite_float(data.get("_received_at_ts")),
+        "context_session_id": data.get("session_id")
+        if isinstance(data.get("session_id"), str)
+        else None,
     }
 
 

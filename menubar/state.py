@@ -23,6 +23,7 @@ from loaders.claude_paths import claude_config_dirs
 from loaders.claude_usage import PollOutcome, PollState
 from loaders.codex_paths import codex_home
 from loaders.history_loader import UsageEntry, load_entries
+from loaders.session_context import active_sessions
 from menubar.prefs import _hide_claude_enabled, _hide_codex_enabled, _quota_card_order
 from quota.burn_rate import (
     WARNING_PERCENT_FLOOR,
@@ -30,7 +31,12 @@ from quota.burn_rate import (
     BurnRateTracker,
     assess_weekly_quota,
 )
-from quota.context_fill import ClaudeContextState, context_state
+from quota.context_fill import (
+    ClaudeContextState,
+    SessionContextState,
+    context_state,
+    session_states,
+)
 from quota.usage_rate import GROUP_NAMES
 from usage_common.i18n import _t
 from usage_common.pricing import calculate_cost
@@ -202,6 +208,7 @@ class PopoverState:
     totals_ready: bool = True
     claude_account: str = ""
     claude_context: ClaudeContextState | None = None
+    sessions: tuple[SessionContextState, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -936,6 +943,16 @@ def build_popover_state(
 
     claude_account = ""
     claude_context: ClaudeContextState | None = None
+    hook_windows: dict[str, int] = {}
+    if outcome.state == PollState.SUCCESS and outcome.snapshot is not None:
+        hook = outcome.snapshot
+        if hook.context_session_id and hook.context_window_size:
+            hook_windows[hook.context_session_id] = hook.context_window_size
+    try:
+        sessions = session_states(active_sessions(now, hook_windows), language)
+    except Exception:  # a transcript we can't read must never break the panel
+        logger.exception("failed to read session context")
+        sessions = ()
     if outcome.state == PollState.SUCCESS and outcome.snapshot is not None:
         snapshot = outcome.snapshot
         claude_account = snapshot.account_uuid or ""
@@ -1048,6 +1065,7 @@ def build_popover_state(
         claude_weekly=claude_weekly,
         claude_account=claude_account,
         claude_context=claude_context,
+        sessions=sessions,
         codex_session=codex_rows[0],
         codex_weekly=codex_rows[1],
         agy_session=agy_rows[0],

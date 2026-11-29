@@ -49,6 +49,15 @@ def _isolate_google_reachability(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _isolate_session_context(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the per-session context scan away from the real ~/.claude and ~/.codex."""
+    from loaders import session_context
+
+    monkeypatch.setattr(session_context, "_candidates", lambda now: [])
+    session_context._cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def _isolate_log_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Keep every test out of the real ~/Library/Logs/usage directory.
 

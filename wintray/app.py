@@ -75,9 +75,12 @@ from usage_common.usage_lang import detect_lang
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
 from wintray.label_providers import (
+    label_option,
     load_label_providers,
     provider_countdown,
     provider_percent,
+    provider_weekly_percent,
+    toggle_label_option,
     toggle_label_provider,
 )
 from wintray.prefs import (
@@ -1817,6 +1820,15 @@ class _WindowsTrayController:
     def _label_cell(self, provider: str) -> tuple[str, float | None]:
         percent = provider_percent(self.latest_state, provider)
         text, _color = tray_icon_style(percent, self.tray_value_mode)
+        # flakd fork: 5-hour/7-day, colored by whichever is closer to its limit.
+        weekly = (
+            provider_weekly_percent(self.latest_state, provider)
+            if label_option("show_weekly")
+            else None
+        )
+        if percent is not None and weekly is not None:
+            text = f"{text}/{tray_icon_style(weekly, self.tray_value_mode)[0]}"
+            percent = max(percent, weekly)
         key = (
             "quota_label_unknown"
             if percent is None
@@ -1862,7 +1874,22 @@ class _WindowsTrayController:
             self.quota_label = TaskbarQuotaLabel(self.show_panel, self.show_tray_menu)
         # With no saved selection the label follows Tray Display Source, as before.
         providers = load_label_providers(self.tray_provider)
-        first, *more = (self._label_cell(provider) for provider in providers)
+        cells = [self._label_cell(provider) for provider in providers]
+        sessions = self.latest_state.sessions
+        active = sessions[0] if sessions and label_option("active_context") else None
+        if active is not None:
+            cells.append(
+                (
+                    _t(
+                        self.language,
+                        "label_active_context",
+                        project=active["project"],
+                        percent=f"{active['percent']:.0f}",
+                    ),
+                    active["percent"],
+                )
+            )
+        first, *more = cells
         self.quota_label.update(
             first[0], first[1], build_tooltip(self.latest_state, self.tray_provider), *more
         )
@@ -2012,6 +2039,14 @@ class _WindowsTrayController:
             return
         self.tray_provider = load_tray_provider()
         self._update_tray()
+        if self.icon is not None:
+            self.icon.update_menu()
+
+    def toggle_label_option(self, option: object) -> None:
+        if option not in ("show_weekly", "active_context"):
+            return
+        toggle_label_option(str(option))
+        self._sync_quota_label()
         if self.icon is not None:
             self.icon.update_menu()
 
@@ -2474,6 +2509,8 @@ class _WindowsTrayController:
                     self._schedule_panel_switch(panel_id)
             elif action == "set_tray_provider":
                 self.set_tray_provider(payload.get("provider"))
+            elif action == "toggle_label_option":
+                self.toggle_label_option(payload.get("option"))
             elif action == "toggle_label_provider":
                 self.toggle_label_provider(payload.get("provider"))
             elif action == "set_tray_value_mode":
@@ -2644,6 +2681,7 @@ def _menu_checked(
         "tray_provider": lambda: controller.tray_provider == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
         "label_provider": lambda: argument in load_label_providers(controller.tray_provider),
+        "label_option": lambda: label_option(str(argument)),
         "quota_label": lambda: controller.quota_label_enabled,
         "hide_claude": _hide_claude_enabled,
         "hide_codex": _hide_codex_enabled,
